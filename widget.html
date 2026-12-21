@@ -10,7 +10,7 @@ a{color:#20594e}li{margin:14px 0}textarea{width:98%;height:160px}
 </style>
 <main>
 <a href="./">‹ Wird</a>
-<h1>iPhone widget</h1>
+<h1>Wird · Emerald</h1><p>Version 7 · In the tallest widget, look for the Word by Word table below the translation. Tap a pronunciation to explore that word.</p>
 <button disabled>Loading script…</button>
 <textarea hidden readonly aria-label="Wird script"></textarea>
 <ol>
@@ -26,7 +26,7 @@ const button=document.querySelector('button')
 const field=document.querySelector('textarea')
 async function load(){
  try{
- const response=await fetch('./Wird.js?v=phrase6',{cache:'no-store'})
+ const response=await fetch('./Wird.js?v=emerald7',{cache:'no-store'})
  if(!response.ok)throw Error()
  field.value=await response.text()
  button.textContent='Copy script'

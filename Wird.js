@@ -39,6 +39,11 @@ if (query.export === "1" && !config.runsInWidget) {
 } else {
   const widget = new ListWidget();
   const [major, minor] = Device.systemVersion().split(".").map(Number);
+  const portrait =
+    config.widgetFamily === "extraLargePortrait" ||
+    (!config.runsInWidget &&
+      major >= 27 &&
+      typeof widget.presentExtraLargePortrait === "function");
   const clear =
     (major > 27 || (major === 27 && minor >= 2)) && "backgroundStyle" in widget;
   function wash(colors, alpha = 1) {
@@ -57,7 +62,8 @@ if (query.export === "1" && !config.runsInWidget) {
         ? ["#438f88", "#17615f", "#104750", "#14384b", "#275263"]
         : ["#71678a", "#4b506d", "#293f58", "#19364d", "#244f56"];
   widget.backgroundGradient = wash(palette);
-  if (clear) widget.backgroundStyle = "transparent";
+  if (clear && (portrait || config.widgetFamily === "small"))
+    widget.backgroundStyle = "transparent";
   widget.setPadding(13, 15, 13, 15);
   widget.url = base;
   function line(value, size, accent = false, limit = 1, parent = widget) {
@@ -126,12 +132,14 @@ if (query.export === "1" && !config.runsInWidget) {
     const link = base + "?lesson=" + key;
     widget.url = link;
     const large =
+      portrait ||
       ["large", "extraLarge"].includes(config.widgetFamily) ||
       !config.runsInWidget;
     const small = config.widgetFamily === "small";
     const action = args.widgetAction && args.widgetAction.id;
     const slot = Math.floor(now.getHours() / 3);
-    const previous = read("study");
+    const stateFile = portrait ? "portrait-study-7" : "study";
+    const previous = read(stateFile);
     const state =
       previous &&
       previous.key === key &&
@@ -154,8 +162,15 @@ if (query.export === "1" && !config.runsInWidget) {
       state.gap = !state.gap;
       state.hidden = false;
     }
+    if (large && (action === "read" || action === "words")) {
+      state.mode = action;
+      state.gap = false;
+      state.hidden = false;
+    }
     const gap = large && state.gap;
-    write("study", state);
+    if (large && !portrait)
+      widget.backgroundGradient = wash(["#276354", "#114539", "#0a332f"]);
+    write(stateFile, state);
     const wordIndex = state.index;
     const word = words[wordIndex];
     const kk = settings.kk;
@@ -179,7 +194,11 @@ if (query.export === "1" && !config.runsInWidget) {
       ":" +
       verse +
       (row.parts.length > 1 ? " · " + (part + 1) + "/" + row.parts.length : "");
-    const quizFile = large ? "large-quiz" : "medium-quiz";
+    const quizFile = portrait
+      ? "portrait-quiz"
+      : large
+        ? "large-quiz"
+        : "medium-quiz";
     const canQuiz =
       !small && major >= 17 && typeof widget.addButton === "function";
     const saved = canQuiz ? read(quizFile) : null;
@@ -288,176 +307,337 @@ if (query.export === "1" && !config.runsInWidget) {
           option.addSpacer();
         }
       }
-    } else {
-      const header = widget.addStack();
-      header.centerAlignContent();
-      const name = chapterNames[chapter - 1];
-      const identity = header.addStack();
-      identity.layoutVertically();
-      if (large) {
-        const title = identity.addText(name);
-        title.font = Font.semiboldSystemFont(14);
-        title.textColor = new Color("#ffffff");
-        title.minimumScaleFactor = 0.74;
-        title.lineLimit = 1;
-      }
-      const reference = identity.addText(small ? "Wird  ·  " + ref : ref);
-      reference.font = Font.mediumSystemFont(12);
-      reference.textColor = new Color("#d3fff4");
-      reference.lineLimit = 1;
-      header.addSpacer();
-      if (canQuiz) {
-        control(header, kk ? "Тест" : "Quiz", "quiz");
-        header.addSpacer(7);
-      }
-      if (!small) moreButton(header, kk);
+    } else if (portrait) {
+      const titleRow = widget.addStack();
+      titleRow.centerAlignContent();
+      const heading = titleRow.addStack();
+      heading.layoutVertically();
+      const name = heading.addText(chapterNames[chapter - 1]);
+      name.font = Font.semiboldSystemFont(19);
+      name.textColor = new Color("#ffffff");
+      name.lineLimit = 1;
+      name.minimumScaleFactor = 0.72;
+      const reference = heading.addText(ref);
+      reference.font = Font.mediumSystemFont(13);
+      reference.textColor = new Color("#cbf6ec");
+      titleRow.addSpacer();
+      moreButton(titleRow, kk);
       widget.addSpacer();
-      const passage = words.map((w, i) =>
-        gap && i === wordIndex ? "ــــــــ" : w.ar,
+      const start = Math.max(0, Math.min(wordIndex - 2, words.length - 5));
+      const arabic = words.map((w, i) =>
+        i === wordIndex && gap ? "ــــــــ" : w.ar,
       );
-      const start =
-        gap && words.length > 6
-          ? Math.max(0, Math.min(words.length - 5, wordIndex - 2))
-          : 0;
-      const arabic =
-        gap && words.length > 6
-          ? passage.slice(start, start + 5).join(" ")
-          : passage.join(" ");
-      line(
-        small ? word.ar : arabic,
-        small ? 29 : large ? (words.length <= 5 ? 32 : 24) : 21,
-        false,
-        large ? 2 : 1,
-      );
-      if (small) {
-        line(word.sound || "", 13, true);
-        widget.addSpacer();
-        line(label, 15, false, 2);
-        if (word.root) {
-          widget.addSpacer(4);
-          line(word.root, 12, true);
-        }
-      } else {
-        widget.addSpacer(3);
+      const phrase = gap ? arabic.slice(start, start + 5) : arabic;
+      line(phrase.join(" "), words.length <= 5 ? 36 : 27, false, 3);
+      if (!gap && words.length <= 6 && words.every((w) => w.sound)) {
+        widget.addSpacer(5);
+        line(words.map((w) => w.sound).join("  "), 15, true, 2);
+      }
+      widget.addSpacer();
+      const translation = widget.addStack();
+      translation.layoutVertically();
+      glass(translation, 19);
+      translation.setPadding(11, 13, 11, 13);
+      translation.url = link + snapshot;
+      if (state.hidden) {
         line(
-          state.hidden
-            ? kk
-              ? "Мағынасын еске түсіріңіз"
-              : "Recall the meaning"
-            : meaning,
-          large ? 15 : 12,
+          kk ? "Мағынасын еске түсіріңіз" : "Recall the meaning",
+          17,
           false,
-          large ? 2 : 1,
+          2,
+          translation,
         );
-        if (large && !state.hidden && !gap) {
-          widget.addSpacer(3);
-          line(Study.verseNote(chapter, verse, row, kk), 12, true, 2);
-        }
-        widget.addSpacer();
-        if (large && !gap && words.length > 1) {
-          const strip = widget.addStack();
-          strip.centerAlignContent();
-          const from = Math.max(0, Math.min(wordIndex - 1, words.length - 3));
-          const last = Math.min(words.length - 1, from + 2);
-          strip.addSpacer();
-          for (let i = last; i >= from; i--) {
-            const cell = strip.addStack();
-            cell.layoutVertically();
-            cell.setPadding(3, 6, 3, 6);
-            if (i === wordIndex) {
-              glass(cell, 13);
-              cell.backgroundGradient = wash(["#a0f4e6", "#77bdc6"], 0.31);
-              cell.borderColor = new Color("#c4fff2", 0.65);
-            }
-            if (canQuiz && typeof cell.addButton === "function") {
-              cell.addButton(words[i].ar, { id: "focus-" + i });
-            } else {
-              line(words[i].ar, 16, true, 1, cell);
-              cell.url = link + "&word=" + i + snapshot;
-            }
-            if (!state.hidden)
-              line(
-                Study.gloss(chapter, verse, i, words[i], kk),
-                11,
-                i === wordIndex,
-                1,
-                cell,
-              );
-            strip.addSpacer();
+      } else {
+        line(meaning, 16, false, 3, translation);
+        translation.addSpacer(5);
+        line(
+          Study.verseNote(chapter, verse, row, kk),
+          13,
+          true,
+          2,
+          translation,
+        );
+      }
+      widget.addSpacer();
+      const strip = widget.addStack();
+      strip.centerAlignContent();
+      const sectionTitle = strip.addText(
+        gap
+          ? kk
+            ? "БОС ОРЫН"
+            : "FILL THE GAP"
+          : kk
+            ? "СӨЗБЕ-СӨЗ"
+            : "WORD BY WORD",
+      );
+      sectionTitle.font = Font.semiboldSystemFont(11);
+      sectionTitle.textColor = new Color("#cbf6ec");
+      strip.addSpacer();
+      if (canQuiz) {
+        const quizControl = strip.addStack();
+        quizControl.cornerRadius = 17;
+        quizControl.backgroundColor = new Color("#f3fffb", 0.9);
+        quizControl.addButton(kk ? "Тест" : "Quiz", { id: "quiz" });
+      }
+      widget.addSpacer(5);
+      const sheet = widget.addStack();
+      sheet.layoutVertically();
+      sheet.cornerRadius = 19;
+      sheet.backgroundGradient = wash(["#fffdf3", "#e1f2eb"], 0.96);
+      sheet.setPadding(5, 6, 5, 6);
+      const ink = "#133f37";
+      function darkText(parent, value, size, strong = false) {
+        const text = parent.addText(value);
+        text.font = strong
+          ? Font.semiboldSystemFont(size)
+          : Font.systemFont(size);
+        text.textColor = new Color(ink);
+        text.minimumScaleFactor = 0.75;
+        text.lineLimit = 1;
+        return text;
+      }
+      if (gap) {
+        sheet.setPadding(17, 15, 17, 15);
+        darkText(
+          sheet,
+          kk ? "Жетіспейтін сөзді айтыңыз" : "Say the missing word",
+          18,
+          true,
+        );
+        sheet.addSpacer(10);
+        darkText(sheet, label, 19);
+        sheet.addSpacer(10);
+        darkText(
+          sheet,
+          kk ? "Сөзді ауыстыру үшін ‹ › басыңыз" : "Use ‹ › to move the gap",
+          13,
+        );
+      } else {
+        const from = Math.max(0, Math.min(wordIndex - 1, words.length - 4));
+        for (let i = from; i < Math.min(words.length, from + 4); i++) {
+          const entry = sheet.addStack();
+          entry.centerAlignContent();
+          entry.setPadding(2, 9, 2, 9);
+          if (i === wordIndex) {
+            entry.cornerRadius = 13;
+            entry.backgroundColor = new Color("#b7dfd3");
           }
-          widget.addSpacer();
+          const w = words[i];
+          if (canQuiz) entry.addButton(w.sound || w.ar, { id: "focus-" + i });
+          else darkText(entry, w.sound || w.ar, 14, true);
+          entry.addSpacer(6);
+          if (!state.hidden)
+            darkText(entry, Study.gloss(chapter, verse, i, w, kk), 13);
+          entry.addSpacer();
+          darkText(entry, w.ar, 20);
+          entry.url = link + "&word=" + i + snapshot;
         }
-        const card = widget.addStack();
-        card.layoutVertically();
-        glass(card, large ? 17 : 12);
-        card.setPadding(large ? 6 : 3, 8, large ? 6 : 3, 8);
-        if (gap) {
-          line(
-            kk ? "Бос орынды толтырыңыз" : "Recite the missing word",
-            17,
-            true,
-            1,
+      }
+      widget.addSpacer();
+      if (!gap && !state.hidden) {
+        const note = line(
+          Study.wordNote(chapter, verse, wordIndex, word, kk),
+          14,
+          false,
+          2,
+        );
+        note.url = openWord;
+        if (word.root) {
+          widget.addSpacer(3);
+          line((kk ? "Түбір" : "Root") + "  ·  " + word.root, 13, true);
+        }
+      } else if (!gap) line(word.ar, 23);
+      widget.addSpacer();
+      if (canQuiz) {
+        const bar = widget.addStack();
+        bar.centerAlignContent();
+        bar.cornerRadius = 21;
+        bar.backgroundColor = new Color("#f3fffb", 0.89);
+        bar.setPadding(4, 3, 4, 3);
+        bar.addSpacer();
+        bar.addButton("‹", { id: "prev" });
+        bar.addSpacer();
+        bar.addButton(
+          gap ? (kk ? "Тексеру" : "Check") : kk ? "Бос орын" : "Gap",
+          { id: "gap" },
+        );
+        bar.addSpacer();
+        if (!gap) {
+          bar.addButton(
+            state.hidden ? (kk ? "Көрсету" : "Reveal") : kk ? "Жасыру" : "Hide",
+            { id: "recall" },
+          );
+          bar.addSpacer();
+        }
+        bar.addButton(kk ? "Көрдім" : "Seen", { id: "seen" });
+        bar.addSpacer();
+        bar.addButton("›", { id: "next" });
+        bar.addSpacer();
+      }
+    } else if (large) {
+      const wordsMode = state.mode === "words";
+      const titleRow = widget.addStack();
+      titleRow.centerAlignContent();
+      const name = titleRow.addText(chapterNames[chapter - 1] + "  ·  " + ref);
+      name.font = Font.semiboldSystemFont(15);
+      name.textColor = new Color("#ffedbf");
+      name.lineLimit = 1;
+      name.minimumScaleFactor = 0.72;
+      titleRow.addSpacer();
+      moreButton(titleRow, kk);
+      widget.addSpacer();
+      function center(
+        content,
+        size,
+        color,
+        lines = 1,
+        weight = false,
+        parent = widget,
+      ) {
+        const text = line(content, size, weight, lines, parent);
+        text.textColor = new Color(color);
+        text.shadowRadius = 0;
+        return text;
+      }
+      function panel() {
+        const surface = widget.addStack();
+        surface.layoutVertically();
+        surface.setPadding(10, 12, 10, 12);
+        surface.cornerRadius = 18;
+        surface.backgroundGradient = wash(["#fff9eb", "#f0f4e7"]);
+        return surface;
+      }
+      const ink = "#133f37",
+        muted = "#41655c";
+      const full = words.map((w) => w.ar).join(" ");
+      if (gap) {
+        center(
+          kk ? "Жетіспейтін сөзді айтыңыз" : "Recite the missing word",
+          14,
+          "#ffedbf",
+        );
+        widget.addSpacer();
+        const from = Math.max(0, Math.min(wordIndex - 2, words.length - 5));
+        const phrase = words
+          .slice(from, from + 5)
+          .map((w, i) => (from + i === wordIndex ? "ـــــــ" : w.ar));
+        center(phrase.join(" "), 31, "#ffffff", 2);
+        widget.addSpacer();
+        const hint = panel();
+        center(kk ? "Мағынасы" : "Meaning", 12, muted, 1, true, hint);
+        hint.addSpacer(4);
+        center(label, 18, ink, 2, true, hint);
+      } else if (wordsMode) {
+        center(
+          kk
+            ? "Сөз " + (wordIndex + 1) + " / " + words.length
+            : "Word " + (wordIndex + 1) + " of " + words.length,
+          12,
+          "#ffedbf",
+        );
+        widget.addSpacer(4);
+        center(word.ar, 37, "#ffffff");
+        center(
+          [word.sound, word.root].filter(Boolean).join("   ·   "),
+          15,
+          "#c0e7d6",
+        );
+        widget.addSpacer();
+        const card = panel();
+        card.url = openWord;
+        center(
+          state.hidden ? (kk ? "Еске түсіріңіз" : "Recall the meaning") : label,
+          18,
+          ink,
+          2,
+          true,
+          card,
+        );
+        if (!state.hidden) {
+          card.addSpacer(4);
+          center(
+            Study.wordNote(chapter, verse, wordIndex, word, kk),
+            14,
+            muted,
+            3,
+            false,
             card,
           );
-          card.addSpacer(5);
-          line(label, 15, false, 2, card);
-          card.addSpacer(5);
-          line(
-            kk ? "Сөзді ауыстыру үшін ‹ › басыңыз" : "Use ‹ › to move the gap",
-            12,
+        }
+        widget.addSpacer();
+        const row = widget.addStack();
+        row.centerAlignContent();
+        row.addSpacer();
+        for (
+          let j = Math.min(words.length - 1, wordIndex + 1);
+          j >= Math.max(0, wordIndex - 1);
+          j--
+        ) {
+          if (j === wordIndex) {
+            const focus = row.addText(words[j].ar);
+            focus.font = Font.semiboldSystemFont(20);
+            focus.textColor = new Color("#ffdf95");
+          } else row.addButton(words[j].ar, { id: "focus-" + j });
+          row.addSpacer();
+        }
+      } else {
+        center(
+          full,
+          words.length <= 5 ? 35 : 25,
+          "#ffffff",
+          words.length <= 5 ? 2 : 3,
+        );
+        widget.addSpacer(5);
+        if (words.length <= 6 && words.every((w) => w.sound))
+          center(words.map((w) => w.sound).join("  "), 14, "#b8e2d4", 2);
+        widget.addSpacer();
+        const card = panel();
+        card.url = link + snapshot;
+        if (state.hidden) {
+          center(
+            kk ? "Мағынасын еске түсіріңіз" : "Recall the meaning",
+            16,
+            ink,
+            2,
             true,
-            1,
             card,
           );
         } else {
-          card.url = openWord;
-          line(
-            state.hidden ? word.ar : word.ar + "   ·   " + label,
-            large ? 17 : 14,
-            true,
-            1,
+          center(meaning, 16, ink, words.length > 6 ? 2 : 3, true, card);
+          card.addSpacer(6);
+          center(
+            Study.verseNote(chapter, verse, row, kk),
+            13,
+            muted,
+            2,
+            false,
             card,
           );
-          if (large) {
-            card.addSpacer(2);
-            line(
-              [word.sound, word.root].filter(Boolean).join("    ·    "),
-              13,
-              false,
-              1,
-              card,
-            );
-            if (!state.hidden) {
-              card.addSpacer(2);
-              line(
-                Study.wordNote(chapter, verse, wordIndex, word, kk),
-                12,
-                false,
-                2,
-                card,
-              );
-            }
-          }
         }
-        widget.addSpacer();
-        const bar = widget.addStack();
-        bar.centerAlignContent();
-        if (typeof bar.addButton === "function" && major >= 17) {
-          bar.addSpacer();
-          control(bar, "‹", "prev");
-          bar.addSpacer(5);
-          if (large) {
-            control(
-              bar,
-              gap ? (kk ? "Тексеру" : "Check") : kk ? "Бос орын" : "Gap",
-              "gap",
-              true,
-            );
-            bar.addSpacer(5);
-          }
-          if (!gap) {
-            control(
-              bar,
+      }
+      widget.addSpacer();
+      function toolbar(actions) {
+        const row = widget.addStack();
+        row.centerAlignContent();
+        row.addSpacer();
+        for (const [title, id] of actions) {
+          row.addButton(title, { id });
+          row.addSpacer();
+        }
+      }
+      if (canQuiz) {
+        if (gap) {
+          toolbar([
+            ["‹", "prev"],
+            [kk ? "Тексеру" : "Check", "gap"],
+            ["›", "next"],
+            [kk ? "Аят" : "Read", "read"],
+          ]);
+        } else if (wordsMode) {
+          toolbar([
+            ["‹", "prev"],
+            [kk ? "Аят" : "Read", "read"],
+            [
               state.hidden
                 ? kk
                   ? "Көрсету"
@@ -466,9 +646,101 @@ if (query.export === "1" && !config.runsInWidget) {
                   ? "Жасыру"
                   : "Hide",
               "recall",
+            ],
+            ["›", "next"],
+          ]);
+        } else {
+          toolbar([
+            [kk ? "Сөздер" : "Words", "words"],
+            [kk ? "Бос орын" : "Gap", "gap"],
+            [kk ? "Тест" : "Quiz", "quiz"],
+          ]);
+        }
+        if (!gap) {
+          widget.addSpacer(5);
+          const actions = widget.addStack();
+          actions.centerAlignContent();
+          actions.addSpacer();
+          if (wordsMode)
+            actions.addButton(kk ? "Тест" : "Quiz", { id: "quiz" });
+          else
+            actions.addButton(
+              state.hidden
+                ? kk
+                  ? "Көрсету"
+                  : "Reveal"
+                : kk
+                  ? "Жасыру"
+                  : "Hide",
+              { id: "recall" },
             );
-            bar.addSpacer(5);
-          }
+          actions.addSpacer(12);
+          actions.addButton(kk ? "Көрдім" : "Seen", { id: "seen" });
+          actions.addSpacer();
+        }
+      } else {
+        const launch = line(
+          kk ? "Сөздерді талдау ↗" : "Explore words ↗",
+          16,
+          true,
+        );
+        launch.url = openWord;
+      }
+    } else {
+      const header = widget.addStack();
+      header.centerAlignContent();
+      const reference = header.addText(small ? "Wird  ·  " + ref : ref);
+      reference.font = Font.mediumSystemFont(12);
+      reference.textColor = new Color("#d3fff4");
+      header.addSpacer();
+      if (canQuiz) {
+        control(header, kk ? "Тест" : "Quiz", "quiz");
+        header.addSpacer(7);
+      }
+      if (!small) moreButton(header, kk);
+      widget.addSpacer();
+      if (small) {
+        line(word.ar, 29);
+        line(word.sound || "", 13, true);
+        widget.addSpacer();
+        line(label, 15, false, 2);
+        if (word.root) line(word.root, 12, true);
+      } else {
+        line(words.map((w) => w.ar).join(" "), 21);
+        line(
+          state.hidden
+            ? kk
+              ? "Мағынасын еске түсіріңіз"
+              : "Recall the meaning"
+            : meaning,
+          12,
+        );
+        widget.addSpacer();
+        const card = widget.addStack();
+        card.layoutVertically();
+        card.url = openWord;
+        glass(card, 12);
+        card.setPadding(3, 8, 3, 8);
+        line(
+          state.hidden ? word.ar : word.ar + "  ·  " + label,
+          14,
+          true,
+          1,
+          card,
+        );
+        if (canQuiz) {
+          widget.addSpacer();
+          const bar = widget.addStack();
+          bar.centerAlignContent();
+          bar.addSpacer();
+          control(bar, "‹", "prev");
+          bar.addSpacer(5);
+          control(
+            bar,
+            state.hidden ? (kk ? "Көрсету" : "Reveal") : kk ? "Жасыру" : "Hide",
+            "recall",
+          );
+          bar.addSpacer(5);
           control(bar, "›", "next");
           bar.addSpacer(6);
           control(bar, kk ? "Көрдім" : "Seen", "seen", true);
@@ -487,6 +759,9 @@ if (query.export === "1" && !config.runsInWidget) {
     3 * (Math.floor(now.getHours() / 3) + 1),
   );
   Script.setWidget(widget);
-  if (!config.runsInWidget) await widget.presentLarge();
+  if (!config.runsInWidget) {
+    if (portrait) await widget.presentExtraLargePortrait();
+    else await widget.presentLarge();
+  }
 }
 Script.complete();
