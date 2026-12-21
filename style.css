@@ -247,3 +247,5 @@ dialog {
 .downloads button{background:#dfe9db;margin-right:6px}
 .downloads label{display:block;margin-top:12px}
 .widget-link{display:block;text-align:right;margin:-12px 0 16px;font-weight:600}
+article .hint{font-size:14px;color:#d1e6da;margin:8px auto}
+.row small{color:#547467;font-size:12px}
