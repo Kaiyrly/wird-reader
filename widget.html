@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wird · iPhone widget</title>
+<style>
+body{background:#f4f4ec;color:#143d35;font:17px/1.5 system-ui;margin:32px auto;padding:0 22px;max-width:460px}
+button{width:100%;padding:16px;background:#164c42;color:white;border:none;border-radius:16px;font:inherit}
+a{color:#20594e}li{margin:14px 0}textarea{width:98%;height:160px}
+</style>
+<main>
+<a href="./">‹ Wird</a>
+<h1>iPhone widget</h1>
+<button disabled>Loading script…</button>
+<textarea hidden readonly aria-label="Wird script"></textarea>
+<ol>
+<li>Tap <b>Copy script</b>.</li>
+<li>In <a href="https://apps.apple.com/app/id1405459188">Scriptable</a>, tap <b>•••</b> on your existing <b>Wird</b> script. If you’re setting up for the first time, tap <b>+</b> and name it <b>Wird</b>.</li>
+<li>Select all the old code, paste the new script and tap <b>Done</b>. Run Wird once.</li>
+<li>For a new widget, add a large Scriptable widget to your Home Screen and choose <b>Wird</b>.</li>
+</ol>
+<p>Keep <b>Run Script</b> selected and leave <b>Parameter</b> empty.</p>
+</main>
+<script>
+const button=document.querySelector('button')
+const field=document.querySelector('textarea')
+async function load(){
+ try{
+ const response=await fetch('./Wird.js',{cache:'no-store'})
+ if(!response.ok)throw Error()
+ field.value=await response.text()
+ button.textContent='Copy script'
+ button.onclick=async()=>{
+ try{await navigator.clipboard.writeText(field.value);button.textContent='✓ Copied'}
+ catch{field.hidden=false;field.focus();field.select();button.textContent='Tap and hold the code, then choose Copy'}
+ }
+ }catch{button.textContent='Retry loading script';button.onclick=load}
+ button.disabled=false
+}
+load()
+</script>
+</html>

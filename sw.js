@@ -1,4 +1,4 @@
-const version = "wird-2a5d24bbca3255a8";
+const version = "wird-7a415e77fa030a6d";
 const assets = ["./","index.html","style.css","app.js","manifest.webmanifest","icon.png","data/credits.txt","22.mp3","23.mp3","24.mp3","25.mp3",...Array.from({length:114},(_,i)=>"data/"+(i+1)+".json")];
 self.addEventListener("install",event=>event.waitUntil((async()=>{
  const cache=await caches.open(version);
