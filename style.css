@@ -256,3 +256,10 @@ article .hint{font-size:14px;color:#d1e6da;margin:8px auto}
 .passages button{white-space:nowrap;background:#fffefa}
 .passages .current{background:#20594e;color:white}
 article .gap{font:28px/1.8 'Times New Roman',serif}
+.quiz article{margin:12px auto}
+.quiz article button{width:100%;min-height:46px;margin:4px 0;background:#ffffff18;font-size:17px}
+.quiz article button:disabled{opacity:1}
+.quiz article .right{background:#b7f2d6;color:#123c31}
+.quiz article .wrong{background:#753f40}
+.quiz article .next{background:#f6e3b9;color:#123c31}
+.quiz h2{font-size:26px;font-weight:500}
