@@ -250,3 +250,9 @@ dialog {
 article .hint{font-size:14px;color:#d1e6da;margin:8px auto}
 .row small{color:#547467;font-size:12px}
 .downloads input[type=file]{display:block;max-width:100%;margin:8px 0}
+.today{margin:0 0 15px}
+.today .top button{background:#dce9df;color:#144b40;font-weight:600}
+.passages{display:flex;overflow:auto;gap:6px;margin-top:8px}
+.passages button{white-space:nowrap;background:#fffefa}
+.passages .current{background:#20594e;color:white}
+article .gap{font:28px/1.8 'Times New Roman',serif}

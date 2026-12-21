@@ -144,6 +144,13 @@ if (query.export === "1" && !config.runsInWidget) {
     brand.shadowColor = new Color("#001827", 0.9);
     brand.shadowRadius = 3;
     header.addSpacer();
+    if (large) {
+      const extra = header.addText(kk ? "＋ Тағы біреу" : "＋ One more");
+      extra.font = Font.mediumSystemFont(13);
+      extra.textColor = new Color("#c4fff2");
+      extra.url = base + "#more";
+      header.addSpacer();
+    }
     const badge = header.addStack();
     glass(badge, 12);
     badge.setPadding(3, 8, 3, 8);
