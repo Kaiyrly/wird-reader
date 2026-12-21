@@ -1,0 +1,244 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #f4f4ec;
+  color: #143d35;
+  font:
+    16px -apple-system,
+    BlinkMacSystemFont,
+    Arial,
+    sans-serif;
+}
+main {
+  max-width: 494px;
+  margin: auto;
+  padding: 24px 15px;
+}
+header,
+footer,
+.top,
+.row,
+aside {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+header {
+  margin-bottom: 24px;
+}
+strong {
+  font: bold 27px Georgia;
+}
+button {
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  border: none;
+  border-radius: 20px;
+  color: inherit;
+  background: transparent;
+  padding: 9px;
+}
+header span {
+  background: #e4e8de;
+  border-radius: 22px;
+  padding: 3px;
+}
+.active {
+  background: white;
+}
+section {
+  background: linear-gradient(140deg, #20594e, #0c322d);
+  box-shadow: 0 10px 25px #163d3320;
+  color: #fffdf0;
+  border-radius: 30px;
+  padding: 21px;
+  position: relative;
+  overflow: hidden;
+  text-align: center;
+}
+.pattern {
+  position: absolute;
+  right: 8px;
+  top: 30px;
+  opacity: 0.18;
+  pointer-events: none;
+}
+i {
+  position: absolute;
+  border: 1px solid #efd59c;
+  width: 160px;
+  height: 160px;
+  left: -80px;
+  top: -80px;
+}
+small,
+.break,
+.detail b {
+  color: #f6d699;
+}
+article {
+  margin: 25px 0 0;
+}
+[lang="ar"] button {
+  font:
+    clamp(26px, 8vw, 39px)/1.7 "Times New Roman",
+    serif;
+  padding: 0 4px;
+  border-radius: 10px;
+}
+.chosen,
+.looping {
+  background: #ffdc96 !important;
+  color: #143d35;
+}
+article p {
+  line-height: 1.45;
+  margin: 12px 0 4px;
+}
+.detail {
+  margin-top: 12px;
+  font-size: 15px;
+}
+.break {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+footer {
+  margin-top: 14px;
+  gap: 6px;
+}
+footer button {
+  background: #ffffff18;
+  padding: 11px 12px;
+}
+footer button:first-child {
+  background: #f6e3b9;
+  color: #123c31;
+  font-weight: bold;
+}
+footer button:last-child {
+  margin-left: auto;
+}
+aside {
+  margin: 15px 0;
+  justify-content: center;
+  gap: 5px;
+  font-size: 14px;
+}
+aside button {
+  background: #dfe9db;
+  padding: 12px 16px;
+}
+h3 {
+  font: 23px Georgia;
+  margin: 25px 4px 12px;
+}
+.list,
+dialog {
+  background: #fffefa;
+  border-radius: 22px;
+  padding: 0 16px;
+}
+.row {
+  border-radius: 0;
+  width: 100%;
+  padding: 13px 0;
+  gap: 13px;
+}
+.row + .row {
+  border-top: 1px solid #eeeae0;
+}
+.row span {
+  margin-left: auto;
+  color: #536c62;
+  text-align: right;
+}
+em {
+  font: 27px Georgia;
+  width: 70px;
+}
+.note {
+  font-size: 12px;
+  text-align: center;
+  color: #657870;
+}
+dialog {
+  border: none;
+  color: inherit;
+  width: min(90%, 410px);
+  padding: 20px;
+}
+dialog::backdrop {
+  background: #09241f77;
+}
+.marked {
+  color: #ffda8f;
+  text-decoration: underline dotted;
+  text-underline-offset: 6px;
+}
+.detail button {
+  font-size: 16px;
+  background: #ffffff19;
+  margin: 2px;
+  min-width: 35px;
+}
+button:disabled {
+  opacity: 0.55;
+}
+select {
+  width: 100%;
+  padding: 12px;
+  border: 0;
+  border-radius: 12px;
+  background: #edf2ec;
+  font: inherit;
+  color: inherit;
+}
+a,
+summary {
+  color: #39685b;
+  font-size: 14px;
+  cursor: pointer;
+}
+details {
+  line-height: 1.8;
+}
+p[lang="ar"] {
+  font-size: 27px;
+}
+.row > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.row em {
+  width: auto;
+  max-width: 45%;
+  font-family: "Times New Roman", serif;
+}
+.row b {
+  font-size: 13px;
+}
+[lang="ar"] button {
+  max-width: 100%;
+  white-space: normal;
+}
+main {
+  padding-bottom: 70px;
+}
+dialog {
+  max-height: 80dvh;
+}
+@media (max-width: 370px) {
+  section {
+    padding: 15px;
+  }
+  footer button {
+    padding: 10px 8px;
+  }
+}
+.install{margin:22px 0;color:#39685b;font-size:14px}
+.install button{background:#dfe9db;margin:8px 0}
+.install ol{padding-left:20px}
