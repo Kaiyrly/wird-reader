@@ -249,3 +249,4 @@ dialog {
 .widget-link{display:block;text-align:right;margin:-12px 0 16px;font-weight:600}
 article .hint{font-size:14px;color:#d1e6da;margin:8px auto}
 .row small{color:#547467;font-size:12px}
+.downloads input[type=file]{display:block;max-width:100%;margin:8px 0}

@@ -25,171 +25,220 @@ if (query.index && /^\d+$/.test(query.index)) {
   };
 }
 write("plan", settings);
-const widget = new ListWidget();
-widget.backgroundColor = new Color("#164c42");
-widget.url = base;
-function line(value, size, gold = false, limit = 1) {
-  const text = widget.addText(value);
-  text.font = Font.systemFont(size);
-  text.textColor = new Color(gold ? "#f6dfac" : "#fffdf0");
-  text.lineLimit = limit;
-  text.minimumScaleFactor = 0.75;
-  text.centerAlignText();
-}
-async function load(name) {
-  const cached = read(name);
-  if (cached) return cached;
-  const request = new Request(base + name);
-  request.timeoutInterval = 10;
-  const value = await request.loadJSON();
-  write(name, value);
-  return value;
-}
-try {
-  const order = await load("order.json");
-  const elapsed = Math.max(0, day - settings.start);
-  const key = order[(settings.index + elapsed) % order.length];
-  const [chapter, verse, part] = key.split(":").map(Number);
-  const chapterData = await load("data/" + chapter + ".json");
-  const row = chapterData.rows[verse - 1];
-  const words = row.parts[part];
-  const link = base + "?lesson=" + key;
-  widget.url = link;
-  const large = config.widgetFamily === "large" || !config.runsInWidget;
-  const small = config.widgetFamily === "small";
-  const action = args.widgetAction && args.widgetAction.id;
-  const slot = Math.floor(now.getHours() / 3);
-  const previous = read("study");
-  const state =
-    previous &&
-    previous.key === key &&
-    previous.day === day &&
-    previous.slot === slot
-      ? previous
-      : { key, day, slot, index: slot % words.length, hidden: false };
-  if (action === "next" || action === "prev") {
-    state.index =
-      (state.index + words.length + (action === "next" ? 1 : -1)) %
-      words.length;
+if (query.export === "1" && !config.runsInWidget) {
+  const data = {};
+  for (const file of files.listContents(folder)) {
+    const match = /^seen-(\d+)-(\d+)$/.exec(file);
+    if (match) data["widget:" + match[1] + ":" + match[2]] = read(file);
   }
-  if (action === "recall") state.hidden = !state.hidden;
-  write("study", state);
-  const wordIndex = state.index;
-  const word = words[wordIndex];
-  const kk = settings.kk;
-  const meaning = kk ? row.kk : row.en;
-  const label = Study.gloss(chapter, verse, wordIndex, word, kk);
-  const countFile = "seen-" + chapter + "-" + verse;
-  const counts = read(countFile) || { total: 0 };
-  const id = part + "-" + wordIndex;
-  if (
-    ["next", "prev", "seen"].includes(action) ||
-    (action === "recall" && !state.hidden)
-  ) {
-    counts.total++;
-    counts[id] = (counts[id] || 0) + 1;
-    write(countFile, counts);
+  await DocumentPicker.exportString(
+    JSON.stringify({ format: "wird-widget-1", data }),
+    "Wird-widget.json",
+  );
+} else {
+  const widget = new ListWidget();
+  const [major, minor] = Device.systemVersion().split(".").map(Number);
+  const clear =
+    (major > 27 || (major === 27 && minor >= 2)) && "backgroundStyle" in widget;
+  const gradient = new LinearGradient();
+  gradient.colors = ["#467e82", "#215b63", "#173c52", "#282e4b"].map(
+    (x) => new Color(x),
+  );
+  gradient.locations = [0, 0.34, 0.73, 1];
+  gradient.startPoint = new Point(0, 0);
+  gradient.endPoint = new Point(1, 1);
+  widget.backgroundGradient = gradient;
+  if (clear) widget.backgroundStyle = "transparent";
+  widget.setPadding(13, 15, 13, 15);
+  widget.url = base;
+  function line(value, size, accent = false, limit = 1, parent = widget) {
+    const container = parent === widget ? widget : parent.addStack();
+    if (parent !== widget) container.addSpacer();
+    const text = container.addText(value);
+    text.font = accent ? Font.mediumSystemFont(size) : Font.systemFont(size);
+    text.textColor = new Color(accent ? "#c4fff2" : "#ffffff");
+    text.shadowColor = new Color("#001627", clear ? 0.95 : 0.38);
+    text.shadowRadius = clear ? 4 : 1;
+    text.shadowOffset = new Point(0, 1);
+    text.lineLimit = limit;
+    text.minimumScaleFactor = 0.78;
+    text.centerAlignText();
+    if (parent !== widget) container.addSpacer();
+    return text;
   }
-  const ref =
-    chapter +
-    ":" +
-    verse +
-    (row.parts.length > 1 ? " · " + (part + 1) + "/" + row.parts.length : "");
-  line(
-    ref +
-      "   ·   " +
-      (small ? "" : kk ? "Аят " : "Ayah ") +
-      counts.total +
-      "   ·   " +
-      (small ? "" : kk ? "Сөз " : "Word ") +
-      (counts[id] || 0),
-    12,
-    true,
-  );
-  widget.addSpacer();
-
-  line(
-    small ? word.ar : words.map((w) => w.ar).join(" "),
-    small ? 26 : 24,
-    false,
-    large ? 2 : 1,
-  );
-  widget.addSpacer();
-  if (!small) {
+  function glass(stack, radius) {
+    stack.cornerRadius = radius;
+    stack.backgroundColor = clear
+      ? new Color("#081c30", 0.32)
+      : new Color("#e2ffff", 0.11);
+    stack.borderColor = new Color("#efffff", 0.28);
+    stack.borderWidth = 0.7;
+  }
+  async function load(name) {
+    const cached = read(name);
+    if (cached) return cached;
+    const request = new Request(base + name);
+    request.timeoutInterval = 10;
+    const value = await request.loadJSON();
+    write(name, value);
+    return value;
+  }
+  try {
+    const order = await load("order.json");
+    const elapsed = Math.max(0, day - settings.start);
+    const key = order[(settings.index + elapsed) % order.length];
+    const [chapter, verse, part] = key.split(":").map(Number);
+    const chapterData = await load("data/" + chapter + ".json");
+    const row = chapterData.rows[verse - 1];
+    const words = row.parts[part];
+    const link = base + "?lesson=" + key;
+    widget.url = link;
+    const large = config.widgetFamily === "large" || !config.runsInWidget;
+    const small = config.widgetFamily === "small";
+    const action = args.widgetAction && args.widgetAction.id;
+    const slot = Math.floor(now.getHours() / 3);
+    const previous = read("study");
+    const state =
+      previous &&
+      previous.key === key &&
+      previous.day === day &&
+      previous.slot === slot
+        ? previous
+        : { key, day, slot, index: slot % words.length, hidden: false };
+    if (action === "next" || action === "prev") {
+      state.index =
+        (state.index + words.length + (action === "next" ? 1 : -1)) %
+        words.length;
+    }
+    if (action === "recall") state.hidden = !state.hidden;
+    write("study", state);
+    const wordIndex = state.index;
+    const word = words[wordIndex];
+    const kk = settings.kk;
+    const meaning = kk ? row.kk : row.en;
+    const label = Study.gloss(chapter, verse, wordIndex, word, kk);
+    const countFile = "seen-" + chapter + "-" + verse;
+    const counts = read(countFile) || { total: 0 };
+    const id = part + "-" + wordIndex;
+    if (
+      ["next", "prev", "seen"].includes(action) ||
+      (action === "recall" && !state.hidden)
+    ) {
+      counts.total++;
+      counts[id] = (counts[id] || 0) + 1;
+      write(countFile, counts);
+    }
+    const ref =
+      chapter +
+      ":" +
+      verse +
+      (row.parts.length > 1 ? " · " + (part + 1) + "/" + row.parts.length : "");
+    const snapshot = "#study=" + encodeURIComponent(JSON.stringify(counts));
+    const openWord = link + "&word=" + wordIndex + snapshot;
+    widget.url = small ? openWord : link + snapshot;
+    const header = widget.addStack();
+    header.centerAlignContent();
+    const brand = header.addText("✧  Wird");
+    brand.font = Font.mediumSystemFont(13);
+    brand.textColor = new Color("#ffffff");
+    brand.shadowColor = new Color("#001827", 0.9);
+    brand.shadowRadius = 3;
+    header.addSpacer();
+    const badge = header.addStack();
+    glass(badge, 12);
+    badge.setPadding(3, 8, 3, 8);
+    const reference = badge.addText(ref);
+    reference.font = Font.mediumSystemFont(11);
+    reference.textColor = new Color("#ffffff");
+    widget.addSpacer();
     line(
-      state.hidden
-        ? kk
-          ? "Мағынасын еске түсіріңіз"
-          : "Recall the meaning"
-        : meaning,
-      13,
+      small ? word.ar : words.map((w) => w.ar).join(" "),
+      small ? 29 : large ? 27 : 21,
       false,
       large ? 2 : 1,
     );
-    widget.addSpacer();
-  }
-  if (large && !state.hidden) {
-    line(Study.verseNote(chapter, verse, row, kk), 12, false, 2);
-    widget.addSpacer();
-  }
-  line(
-    state.hidden ? word.ar : small ? label : word.ar + "  ·  " + label,
-    small ? 14 : 15,
-    true,
-    1,
-  );
-  if (!small) {
-    if (large) {
-      line([word.sound, word.root].filter(Boolean).join("   ·   "), 13);
-      if (!state.hidden)
-        line(Study.wordNote(chapter, verse, wordIndex, word, kk), 12, false, 2);
-    }
-    widget.addSpacer();
-    const bar = widget.addStack();
-    bar.layoutHorizontally();
-    if (
-      typeof bar.addButton === "function" &&
-      parseInt(Device.systemVersion()) >= 17
-    ) {
-      bar.addSpacer();
-      bar.addButton("‹", { id: "prev" });
-      bar.addSpacer(10);
-      bar.addButton(
-        state.hidden ? (kk ? "Көрсету" : "Reveal") : kk ? "Жасыру" : "Hide",
-        { id: "recall" },
-      );
-      bar.addSpacer(10);
-      bar.addButton("›", { id: "next" });
-      bar.addSpacer(8);
-      bar.addButton(kk ? "Көрдім" : "Seen", { id: "seen" });
-      bar.addSpacer();
-    }
-    if (large) {
+    if (small) {
+      line(word.sound || "", 13, true);
       widget.addSpacer();
-      const open = widget.addText(
-        wordIndex +
-          1 +
-          "/" +
-          words.length +
-          (kk ? "   Талдау ↗" : "   Explore ↗"),
+      line(label, 14, false, 2);
+    } else {
+      widget.addSpacer(3);
+      line(
+        state.hidden
+          ? kk
+            ? "Мағынасын еске түсіріңіз"
+            : "Recall the meaning"
+          : meaning,
+        large ? 15 : 12,
+        false,
+        large ? 2 : 1,
       );
-      open.url = link + "&word=" + wordIndex;
-      open.textColor = new Color("#f6dfac");
-      open.font = Font.mediumSystemFont(14);
-      open.centerAlignText();
+      if (large && !state.hidden) {
+        widget.addSpacer(3);
+        line(Study.verseNote(chapter, verse, row, kk), 12, true, 2);
+      }
+      widget.addSpacer();
+      const card = widget.addStack();
+      card.layoutVertically();
+      card.url = openWord;
+      glass(card, large ? 19 : 12);
+      card.setPadding(large ? 9 : 3, 8, large ? 9 : 3, 8);
+      line(
+        state.hidden ? word.ar : word.ar + "   ·   " + label,
+        large ? 17 : 14,
+        true,
+        1,
+        card,
+      );
+      if (large) {
+        card.addSpacer(3);
+        line(
+          [word.sound, word.root].filter(Boolean).join("    ·    "),
+          13,
+          false,
+          1,
+          card,
+        );
+        if (!state.hidden) {
+          card.addSpacer(3);
+          line(
+            Study.wordNote(chapter, verse, wordIndex, word, kk),
+            12,
+            false,
+            2,
+            card,
+          );
+        }
+      }
+      widget.addSpacer();
+      const bar = widget.addStack();
+      bar.centerAlignContent();
+      if (typeof bar.addButton === "function" && major >= 17) {
+        bar.addSpacer();
+        bar.addButton("‹", { id: "prev" });
+        bar.addSpacer(7);
+        bar.addButton(
+          state.hidden ? (kk ? "Көрсету" : "Reveal") : kk ? "Жасыру" : "Hide",
+          { id: "recall" },
+        );
+        bar.addSpacer(7);
+        bar.addButton("›", { id: "next" });
+        bar.addSpacer(7);
+        bar.addButton(kk ? "Көрдім" : "Seen", { id: "seen" });
+        bar.addSpacer();
+      }
     }
+  } catch (error) {
+    line("Wird", 22, true);
+    line("Open Scriptable online to refresh", 14, false, 3);
   }
-  if (small) widget.url = link + "&word=" + wordIndex;
-} catch (error) {
-  line("Wird", 22, true);
-  line("Open Scriptable online to refresh", 14, false, 3);
+  widget.refreshAfterDate = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate(),
+    3 * (Math.floor(now.getHours() / 3) + 1),
+  );
+  Script.setWidget(widget);
+  if (!config.runsInWidget) await widget.presentLarge();
 }
-widget.refreshAfterDate = new Date(
-  now.getFullYear(),
-  now.getMonth(),
-  now.getDate(),
-  3 * (Math.floor(now.getHours() / 3) + 1),
-);
-Script.setWidget(widget);
-if (!config.runsInWidget) await widget.presentLarge();
 Script.complete();
