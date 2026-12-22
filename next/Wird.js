@@ -35,7 +35,9 @@ function firstState() {
 }
 // The widget reads small pieces of ten ayahs with only what it shows. The app reads whole surahs.
 const TEN = 10;
-const slice = (c, i) => "ayahs2-" + c + "-" + i + ".json";
+// Change this name when the data format changes: every phone then fetches fresh copies once.
+const kept = (name) => "v3-" + name;
+const slice = (c, i) => "ayahs3-" + c + "-" + i + ".json";
 function writeSlices(c, rows) {
   for (let i = 0; i * TEN < rows.length; i++)
     writeText(slice(c, i), JSON.stringify(rows.slice(i * TEN, i * TEN + TEN).map((r) => ({ en: r.en, kk: r.kk,
@@ -43,7 +45,7 @@ function writeSlices(c, rows) {
 }
 async function chapter(c) {
   const name = "data/" + c + ".json";
-  const cached = readJson(name);
+  const cached = readJson(kept(name));
   if (cached && cached.rows) {
     if (!fm.fileExists(at(slice(c, 0)))) writeSlices(c, cached.rows);
     return cached.rows;
@@ -52,7 +54,7 @@ async function chapter(c) {
   request.timeoutInterval = 12;
   const value = await request.loadJSON();
   if (!value || !value.rows) throw new Error("data " + c);
-  writeText(name, JSON.stringify(value));
+  writeText(kept(name), JSON.stringify(value));
   writeSlices(c, value.rows);
   return value.rows;
 }
@@ -126,13 +128,13 @@ async function openApp(open) {
     writeState(state);
   }
   backup(state);
-  const trial = readText("app-21-next.html");
-  let page = trial || readText("app-21.html");
+  const trial = readText("app-23-next.html");
+  let page = trial || readText("app-23.html");
   if (!page) {
     try {
       page = await new Request(base + "app-one.html").loadString();
       if (!page.includes("/*BOOT*/null")) throw new Error("bad page");
-      writeText("app-21.html", page);
+      writeText("app-23.html", page);
     } catch (e) {
       const box = new Alert();
       box.title = "Wird needs internet the first time";
@@ -164,7 +166,7 @@ async function openApp(open) {
       if (message.type === "ready") {
         if (!ready) steps.push("ready (" + way + ")");
         ready = true;
-        if (way === "new") { writeText("app-21.html", trial); fm.remove(at("app-21-next.html")); }
+        if (way === "new") { writeText("app-23.html", trial); fm.remove(at("app-23-next.html")); }
       } else if (message.type === "save") {
         const other = Wird.clean(message.state);
         if (other) writeState(Wird.merge(readState() || Wird.emptyState(), other));
@@ -189,8 +191,8 @@ async function openApp(open) {
       steps.push(way + " did not start " + problem);
       since = Date.now();
       try {
-        const saved = readText("app-21.html");
-        if (way === "new") fm.remove(at("app-21-next.html"));
+        const saved = readText("app-23.html");
+        if (way === "new") fm.remove(at("app-23-next.html"));
         if (way === "new" && saved) { way = "saved"; await view.loadHTML(fill(saved), base); }
         else if (way !== "web") {
           way = "web";
@@ -220,16 +222,16 @@ async function update() {
   const done = (name) => { have[name] = files[name]; writeText("versions.json", JSON.stringify(have)); };
   if (files["app-one.html"] && have["app-one.html"] !== files["app-one.html"]) {
     const html = await new Request(base + "app-one.html").loadString();
-    if (html.includes("/*BOOT*/null")) { writeText("app-21-next.html", html); done("app-one.html"); }
+    if (html.includes("/*BOOT*/null")) { writeText("app-23-next.html", html); done("app-one.html"); }
   }
   const state = readState();
   const near = Wird.schedule(state, day).queue.map((x) => x.c);
   const ahead = Wird.chapterSequence(state).filter((c) => { const s = Wird.chapterStatus(state, c); return !s.known && s.learned < s.total; }).slice(0, 4);
   for (const c of [...new Set([...near, ...ahead, 1, ...Array.from({ length: 37 }, (_, i) => 114 - i)])]) {
     const name = "data/" + c + ".json";
-    if (have[name] === files[name] && fm.fileExists(at(name))) continue;
+    if (have[name] === files[name] && fm.fileExists(at(kept(name)))) continue;
     const value = await new Request(base + name).loadJSON();
-    if (value && value.rows) { writeText(name, JSON.stringify(value)); writeSlices(c, value.rows); done(name); }
+    if (value && value.rows) { writeText(kept(name), JSON.stringify(value)); writeSlices(c, value.rows); done(name); }
   }
 }
 
