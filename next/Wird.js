@@ -1,4 +1,5 @@
-// Wird. This small starter never changes. It fetches Wird, keeps the last version that worked, and runs it.
+// Wird. This small starter fetches Wird, keeps the last version that worked, and runs it.
+const began = Date.now();
 const base = "https://kaiyrly.github.io/wird-reader/next/";
 const fm = FileManager.local();
 const dir = fm.joinPath(fm.documentsDirectory(), "Wird2");
@@ -59,7 +60,18 @@ function choices() {
   // One that failed here comes last, but it is never given up: the phone itself may have changed since.
   return [...new Set([...list.filter((x) => x !== bad), ...list])];
 }
+// Which Wird itself belongs to the version that just worked, for the short way below. The app only takes back what is out of date.
+function remember(hash) {
+  try {
+    const core = "core-" + (/["']([0-9a-f]{16})["']/.exec(fm.readString(at(file(hash)))) || [])[1] + ".js";
+    if (!fm.fileExists(at(core))) return;
+    const last = note(QUICK);
+    if (config.runsInWidget) { if (last.core !== core && !(last.not === core && Math.abs(began - last.at) < 6 * 3600000)) fm.writeString(at(QUICK), JSON.stringify({ core })); }
+    else for (const f of fm.listContents(dir)) if (/^quick-.*\.json$/.test(f) && note(f).core !== core && note(f).not !== core) fm.remove(at(f));
+  } catch (e) { console.warn("Wird: " + e); }
+}
 function worked(hash) {
+  remember(hash);
   const { good, bad } = mine();
   if (good === hash) return;
   save({ good: hash, bad: bad === hash ? null : bad, trying: null, tries: 0 });
@@ -86,6 +98,26 @@ async function run() {
     }
   }
 }
+// Somebody waits: a tap, or the redraw just after it. Nothing is checked, listed or fetched then, Wird runs at once, as one plain script.
+// Everything else is for the quiet runs. If the short way does not work, the usual way follows.
+const QUICK = "quick-" + me + ".json";
+async function straight() {
+  if (!config.runsInWidget) return false;
+  let shown = false, core;
+  try {
+    if (!args.widgetAction && !(Math.abs(began - note("tap-" + config.widgetFamily + ".json").end) < 20000)) return false;
+    core = note(QUICK).core;
+    if (!core) return false;
+    const own = { Alert, Color, Data, Device, DocumentPicker, FileManager, Font, Image, LinearGradient, ListWidget, Notification, Point, Request, Safari, Script, Size, Timer, WebView, args, config };
+    const m = { exports: {} };
+    new Function("module", "exports", ...Object.keys(own), fm.readString(at(core)))(m, m.exports, ...Object.values(own));
+    await m.exports.main({ base, began, quick: true, ok() { shown = true; } });
+  } catch (e) { console.warn("Wird: " + e); }
+  // A version that cannot start this way is left alone for six hours, or every tap would pay for both.
+  if (!shown) try { fm.writeString(at(QUICK), JSON.stringify({ not: core, at: began })); } catch (e) {}
+  return shown;
+}
+if (!(await straight())) {
 const quiet = (e) => console.warn("Wird update: " + e);
 const age = Date.now() - newest("asked"), first = !choices().length, widget = config.runsInWidget;
 const early = !widget && !first && age > 600000 ? fetchNew(20).catch(quiet) : null;
@@ -108,4 +140,5 @@ try { await run(); } catch (e) {
 if (early) await early;
 // After a failure look for a better version right away, otherwise every three hours. A tap never waits.
 if (failed ? !first : widget && !args.widgetAction && age > 3 * 3600000) await fetchNew(8).catch(quiet);
+}
 Script.complete();
